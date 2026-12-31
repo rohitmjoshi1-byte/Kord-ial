@@ -1,0 +1,1425 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stem Splitter</title>
+<link rel="preconnect" href="https://fonts.cdnfonts.com" crossorigin>
+<link href="https://fonts.cdnfonts.com/css/dot-matrix" rel="stylesheet">
+<link href="https://db.onlinewebfonts.com/c/81d43e3d4f6bfdded664ef4229264fdc?family=Amoresa" rel="stylesheet">
+<style>
+  /* Local hook: if the user drops TAT Nimbus font files in static/fonts/, they load automatically. */
+  @font-face {
+    font-family: "TAT Nimbus";
+    src: local("TAT Nimbus"), local("TATNimbus-Regular"), local("Nimbus Sans");
+    font-display: swap;
+  }
+
+  :root {
+    /* Color Hunt palette: https://colorhunt.co/palette/e4eeeaa9cdb83e8e7e123b36 */
+    --bg: #E4EEEA;
+    --sage: #A9CDB8;
+    --teal: #3E8E7E;
+    --deep: #123B36;
+
+    --ink: #123B36;
+    --muted: rgba(18, 59, 54, 0.72);
+    --line: rgba(18, 59, 54, 0.24);
+    --black: #000000;
+    --neon: #A9CDB8;
+    --neon-blue: #3E8E7E;
+
+    --font-display: "Amoresa", "Cormorant Garamond", "Didot", Georgia, serif;
+    --font-ui: "TAT Nimbus", "Nimbus Sans", "Helvetica Neue", Arial, system-ui, sans-serif;
+    --font-matrix: "Dot Matrix", "Doto", "Courier New", ui-monospace, monospace;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    min-height: 100%;
+    background-color: var(--bg);
+    color: var(--ink);
+    font-family: var(--font-ui);
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Minimalist halftone dot backdrop */
+  body {
+    background-image:
+      radial-gradient(circle, rgba(18, 59, 54, 0.13) 1.15px, transparent 1.35px),
+      radial-gradient(circle, rgba(62, 142, 126, 0.08) 1px, transparent 1.2px);
+    background-size: 16px 16px, 32px 32px;
+    background-position: 0 0, 8px 8px;
+  }
+
+  main {
+    max-width: 980px;
+    margin: 0 auto;
+    padding: 40px 22px 88px;
+  }
+
+  /* ---------- header ---------- */
+  .top {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 12px 24px;
+    margin-bottom: 28px;
+    padding-bottom: 18px;
+    border-bottom: 1.5px solid var(--line);
+  }
+
+  h1 {
+    font-family: var(--font-display);
+    font-size: clamp(2.8rem, 6.8vw, 4.75rem);
+    line-height: 0.96;
+    font-weight: 400;
+    letter-spacing: 0.01em;
+    margin: 0;
+    color: var(--deep);
+  }
+
+  .top-meta {
+    text-align: right;
+  }
+
+  .badge {
+    display: inline-block;
+    font-family: var(--font-matrix);
+    font-size: 0.78rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--bg);
+    background: var(--deep);
+    padding: 4px 10px;
+    border-radius: 2px;
+  }
+
+  .lede {
+    margin: 8px 0 0;
+    font-size: 0.95rem;
+    color: var(--muted);
+    max-width: 36ch;
+  }
+
+  /* ---------- hero transparent cassette stage ---------- */
+  .stage {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 36px 20px 28px;
+    margin-bottom: 24px;
+    border: 1.5px solid var(--line);
+    border-radius: 6px;
+    background: rgba(228, 238, 234, 0.56);
+    backdrop-filter: blur(4px);
+    overflow: hidden;
+  }
+
+  /* Corner halftone flourish */
+  .stage::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background-image: radial-gradient(circle, rgba(62, 142, 126, 0.22) 1.5px, transparent 1.7px);
+    background-size: 10px 10px;
+    mask-image: radial-gradient(ellipse at 92% 10%, #000 0%, transparent 45%);
+    -webkit-mask-image: radial-gradient(ellipse at 92% 10%, #000 0%, transparent 45%);
+  }
+
+  .cassette-drop {
+    position: relative;
+    display: block;
+    width: min(100%, 560px);
+    cursor: pointer;
+    border-radius: 18px;
+    transition: transform 0.22s ease, filter 0.22s ease;
+    outline: none;
+    z-index: 1;
+  }
+
+  .cassette-drop:hover {
+    transform: translateY(-2px);
+  }
+
+  .cassette-drop.over {
+    transform: scale(1.02);
+    filter: drop-shadow(0 0 18px rgba(62, 142, 126, 0.55));
+  }
+
+  .cassette-drop:focus-visible {
+    outline: 2.5px dashed var(--teal);
+    outline-offset: 8px;
+  }
+
+  .cassette-svg {
+    width: 100%;
+    height: auto;
+    display: block;
+    filter: drop-shadow(0 16px 26px rgba(18, 59, 54, 0.16));
+  }
+
+  /* Subtle pop-in when a random design fills the empty cassette */
+  .cassette-drop.filled .cassette-svg {
+    animation: tapeSnap 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  @keyframes tapeSnap {
+    0% { transform: scale(0.97); opacity: 0.72; }
+    60% { transform: scale(1.015); opacity: 1; }
+    100% { transform: scale(1); opacity: 1; }
+  }
+
+  /* Spinning reels */
+  .reel-spin {
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+
+  body.spinning .reel-spin {
+    animation: spin 2.2s linear infinite;
+  }
+
+  @keyframes spin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+  }
+
+  .stage-caption {
+    position: relative;
+    z-index: 1;
+    margin-top: 18px;
+    text-align: center;
+  }
+
+  #fileName {
+    display: block;
+    font-family: var(--font-matrix);
+    font-size: 0.98rem;
+    letter-spacing: 0.08em;
+    color: var(--deep);
+    word-break: break-word;
+  }
+
+  .drop-sub {
+    display: block;
+    font-size: 0.85rem;
+    color: var(--muted);
+    margin-top: 3px;
+  }
+
+  .design-tag {
+    display: inline-block;
+    margin-top: 8px;
+    padding: 2px 8px;
+    border: 1px solid var(--line);
+    border-radius: 2px;
+    font-family: var(--font-matrix);
+    font-size: 0.72rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--deep);
+    background: rgba(169, 205, 184, 0.42);
+  }
+
+  .design-tag[hidden] { display: none; }
+
+  /* ---------- minimalist controls bar ---------- */
+  .controls {
+    width: 100%;
+    max-width: 760px;
+    position: relative;
+    z-index: 1;
+    margin-top: 20px;
+    padding-top: 18px;
+    border-top: 1px solid var(--line);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px 16px;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .profile-wrap {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-family: var(--font-matrix);
+    font-size: 0.8rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  select, button {
+    font-family: var(--font-ui);
+    color: var(--deep);
+  }
+
+  select {
+    font-size: 0.9rem;
+    padding: 7px 10px;
+    border: 1.5px solid var(--deep);
+    border-radius: 3px;
+    background: var(--bg);
+    max-width: 100%;
+  }
+
+  button {
+    cursor: pointer;
+    border: 1.5px solid var(--deep);
+    background: transparent;
+    border-radius: 3px;
+    padding: 8px 14px;
+    font-size: 0.9rem;
+    font-weight: 500;
+    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+  }
+
+  button:hover:not(:disabled) {
+    background: var(--deep);
+    color: var(--bg);
+  }
+
+  button:focus-visible, select:focus-visible, input:focus-visible {
+    outline: 2.5px solid var(--teal);
+    outline-offset: 2px;
+  }
+
+  button:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+
+  .btn-group {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-left: auto;
+  }
+
+  button.ghost {
+    font-family: var(--font-matrix);
+    font-size: 0.78rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 8px 11px;
+    border-color: var(--line);
+  }
+
+  button.primary {
+    background: var(--teal);
+    border-color: var(--deep);
+    color: var(--bg);
+    font-family: var(--font-matrix);
+    font-size: 0.85rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    padding: 9px 18px;
+  }
+
+  button.primary:hover:not(:disabled) {
+    background: var(--deep);
+    color: var(--bg);
+  }
+
+  #status {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    max-width: 760px;
+    margin: 12px 0 0;
+    min-height: 1.4em;
+    font-family: var(--font-matrix);
+    font-size: 0.85rem;
+    letter-spacing: 0.05em;
+    text-align: center;
+    color: var(--deep);
+  }
+
+  #status.err {
+    color: #9E1F1A;
+  }
+
+  progress {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    max-width: 760px;
+    height: 8px;
+    margin-top: 8px;
+    appearance: none;
+    border: 1px solid var(--deep);
+    border-radius: 2px;
+    background: var(--bg);
+    overflow: hidden;
+  }
+
+  progress::-webkit-progress-bar { background: var(--bg); }
+  progress::-webkit-progress-value { background: var(--teal); }
+  progress::-moz-progress-bar { background: var(--teal); }
+
+  /* ---------- mixer & neon spectrogram bars ---------- */
+  #mixer {
+    padding: 22px;
+    border: 1.5px solid var(--deep);
+    border-radius: 6px;
+    background: rgba(169, 205, 184, 0.3);
+  }
+
+  #mixer[hidden] { display: none; }
+
+  .transport {
+    display: flex;
+    gap: 14px;
+    align-items: center;
+    margin-bottom: 18px;
+    padding-bottom: 14px;
+    border-bottom: 1.5px solid var(--line);
+  }
+
+  #play {
+    font-family: var(--font-matrix);
+    font-size: 0.85rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    min-width: 82px;
+    background: var(--deep);
+    color: var(--bg);
+  }
+
+  #play:hover:not(:disabled) {
+    background: var(--teal);
+  }
+
+  .transport input[type=range] {
+    flex: 1;
+    accent-color: var(--teal);
+    cursor: pointer;
+  }
+
+  .time {
+    font-family: var(--font-matrix);
+    font-size: 0.92rem;
+    letter-spacing: 0.06em;
+    color: var(--deep);
+    min-width: 7.4em;
+    text-align: right;
+  }
+
+  /* Each stem row: info bar on top, horizontal pure-black neon spectrogram bar across full width */
+  .strip {
+    margin-bottom: 14px;
+    border: 1.5px solid var(--deep);
+    border-radius: 4px;
+    background: var(--bg);
+    overflow: hidden;
+    transition: opacity 0.18s ease, box-shadow 0.2s ease;
+  }
+
+  .strip.is-muted {
+    opacity: 0.5;
+  }
+
+  .strip-head {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 14px;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 12px;
+    background: rgba(228, 238, 234, 0.92);
+    border-bottom: 1px solid var(--line);
+  }
+
+  .strip-left {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .stem-name {
+    font-family: var(--font-matrix);
+    font-size: 0.98rem;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--deep);
+    font-weight: 700;
+  }
+
+  .pick {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 0.8rem;
+    color: var(--muted);
+    cursor: pointer;
+  }
+
+  .pick input { accent-color: var(--teal); cursor: pointer; }
+
+  .dl-link {
+    font-family: var(--font-matrix);
+    font-size: 0.72rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--teal);
+    text-decoration: none;
+    border-bottom: 1px dotted var(--teal);
+  }
+
+  .dl-link:hover {
+    color: var(--deep);
+    border-bottom-color: var(--deep);
+  }
+
+  .strip-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .btns {
+    display: flex;
+    gap: 5px;
+  }
+
+  .btns button {
+    font-family: var(--font-matrix);
+    font-size: 0.75rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 4px 10px;
+    min-width: 2.8em;
+    border-width: 1.25px;
+  }
+
+  .btns button[aria-pressed=true] {
+    background: var(--deep);
+    border-color: var(--deep);
+    color: var(--neon);
+    box-shadow: 0 0 8px rgba(0, 229, 255, 0.25);
+  }
+
+  .strip-right input[type=range] {
+    width: 112px;
+    accent-color: var(--teal);
+    cursor: pointer;
+  }
+
+  /* Pure-black horizontal bar with palette-matched neon glowing spectrogram */
+  .spec-bar {
+    position: relative;
+    width: 100%;
+    height: 92px;
+    background: var(--black);
+    cursor: crosshair;
+    overflow: hidden;
+    box-shadow: inset 0 0 18px rgba(62, 142, 126, 0.22);
+  }
+
+  .strip:hover .spec-bar {
+    box-shadow: inset 0 0 24px rgba(169, 205, 184, 0.34);
+  }
+
+  .spec-img {
+    width: 100%;
+    height: 100%;
+    display: block;
+    object-fit: fill;
+    filter: contrast(1.1) saturate(1.22) drop-shadow(0 0 4px rgba(62, 142, 126, 0.42));
+    user-select: none;
+    pointer-events: none;
+  }
+
+  /* Faint horizontal frequency grid accent */
+  .spec-bar::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(
+      to bottom,
+      rgba(169, 205, 184, 0.06) 0%,
+      transparent 1px,
+      transparent 24%,
+      rgba(169, 205, 184, 0.045) 25%,
+      transparent 26%,
+      transparent 49%,
+      rgba(169, 205, 184, 0.045) 50%,
+      transparent 51%,
+      transparent 74%,
+      rgba(169, 205, 184, 0.045) 75%,
+      transparent 76%
+    );
+  }
+
+  .spec-axis {
+    position: absolute;
+    left: 8px;
+    top: 5px;
+    bottom: 5px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    font-family: var(--font-matrix);
+    font-size: 0.58rem;
+    letter-spacing: 0.06em;
+    color: rgba(228, 238, 234, 0.62);
+    pointer-events: none;
+    text-shadow: 0 0 4px rgba(62, 142, 126, 0.6);
+  }
+
+  .spec-fallback {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--font-matrix);
+    font-size: 0.72rem;
+    letter-spacing: 0.14em;
+    color: rgba(169, 205, 184, 0.65);
+    pointer-events: none;
+  }
+
+  .playhead {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0%;
+    width: 1.5px;
+    background: #E4EEEA;
+    box-shadow: 0 0 6px var(--neon), 0 0 12px var(--neon-blue);
+    pointer-events: none;
+    z-index: 3;
+  }
+
+  .exportrow {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    justify-content: flex-end;
+    padding-top: 14px;
+    margin-top: 6px;
+    border-top: 1.5px solid var(--line);
+  }
+
+  .exportrow button.primary {
+    margin-left: 0;
+  }
+
+  #mixNote {
+    font-family: var(--font-matrix);
+    font-size: 0.8rem;
+    letter-spacing: 0.04em;
+    color: var(--deep);
+    min-height: 1.3em;
+    margin: 10px 0 0;
+    text-align: right;
+  }
+
+  @media (max-width: 640px) {
+    .top-meta { text-align: left; }
+    .spec-bar { height: 74px; }
+    .strip-right { width: 100%; justify-content: space-between; }
+    .strip-right input[type=range] { flex: 1; }
+    .btn-group { width: 100%; margin-left: 0; justify-content: flex-end; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header class="top">
+    <h1>Stem Splitter</h1>
+    <div class="top-meta">
+      <span class="badge">6-Stem Local Deck</span>
+      <p class="lede">Drop audio into the clear shell to load a random tape and split vocals, drums, bass, guitar, piano &amp; other.</p>
+    </div>
+  </header>
+
+  <section class="stage" aria-label="Upload Cassette">
+    <label class="cassette-drop" id="drop" tabindex="0" aria-label="Choose or drop an audio file">
+      <input id="file" type="file" accept="audio/*,.mp3,.wav,.flac,.m4a,.ogg,.aac" hidden>
+      <!-- Dynamic SVG cassette: starts transparent & empty, fills with a random reference-inspired design on upload -->
+      <svg id="cassetteSvg" class="cassette-svg" viewBox="0 0 640 400" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Audio cassette">
+        <defs>
+          <!-- Clear frosted crosshatch mold pattern for transparent cassettes -->
+          <pattern id="clearGrid" width="8" height="8" patternUnits="userSpaceOnUse">
+            <path d="M8 0H0v8" fill="none" stroke="rgba(18,59,54,0.16)" stroke-width="0.7"/>
+          </pattern>
+          <!-- Halftone dot pattern for retro tape label edition -->
+          <pattern id="halftoneBand" width="8" height="8" patternUnits="userSpaceOnUse">
+            <circle cx="4" cy="4" r="1.5" fill="rgba(18,59,54,0.22)"/>
+          </pattern>
+          <clipPath id="shellClip">
+            <rect x="20" y="20" width="600" height="360" rx="24"/>
+          </clipPath>
+          <clipPath id="windowClip">
+            <rect x="190" y="150" width="260" height="82" rx="10"/>
+          </clipPath>
+        </defs>
+
+        <!-- Shell base -->
+        <g id="tapeLayer" clip-path="url(#shellClip)"></g>
+
+        <!-- Center spool mechanism (always visible through window) -->
+        <g id="reelsLayer">
+          <!-- Left tape pack (shrinks as song plays) -->
+          <circle id="tapeLeft" cx="205" cy="191" r="0" fill="#2A1D17"/>
+          <!-- Right tape pack (grows as song plays) -->
+          <circle id="tapeRight" cx="435" cy="191" r="0" fill="#2A1D17"/>
+
+          <!-- Left spool hub -->
+          <g class="reel-spin" id="reelLeft">
+            <circle cx="205" cy="191" r="36" fill="rgba(255,255,255,0.88)" stroke="rgba(18,59,54,0.45)" stroke-width="2"/>
+            <circle cx="205" cy="191" r="24" fill="none" stroke="rgba(18,59,54,0.3)" stroke-width="1.5"/>
+            <circle cx="205" cy="191" r="16" fill="rgba(228,238,234,0.9)" stroke="rgba(18,59,54,0.4)" stroke-width="1.5"/>
+            <g fill="rgba(18,59,54,0.55)">
+              <rect x="202" y="169" width="6" height="9" rx="1"/>
+              <rect x="202" y="204" width="6" height="9" rx="1"/>
+              <rect x="183" y="188" width="9" height="6" rx="1"/>
+              <rect x="218" y="188" width="9" height="6" rx="1"/>
+              <rect x="188" y="174" width="6" height="8" rx="1" transform="rotate(-45 191 178)"/>
+              <rect x="216" y="200" width="6" height="8" rx="1" transform="rotate(-45 219 204)"/>
+            </g>
+          </g>
+
+          <!-- Right spool hub -->
+          <g class="reel-spin" id="reelRight">
+            <circle cx="435" cy="191" r="36" fill="rgba(255,255,255,0.88)" stroke="rgba(18,59,54,0.45)" stroke-width="2"/>
+            <circle cx="435" cy="191" r="24" fill="none" stroke="rgba(18,59,54,0.3)" stroke-width="1.5"/>
+            <circle cx="435" cy="191" r="16" fill="rgba(228,238,234,0.9)" stroke="rgba(18,59,54,0.4)" stroke-width="1.5"/>
+            <g fill="rgba(18,59,54,0.55)">
+              <rect x="432" y="169" width="6" height="9" rx="1"/>
+              <rect x="432" y="204" width="6" height="9" rx="1"/>
+              <rect x="413" y="188" width="9" height="6" rx="1"/>
+              <rect x="448" y="188" width="9" height="6" rx="1"/>
+              <rect x="418" y="174" width="6" height="8" rx="1" transform="rotate(-45 421 178)"/>
+              <rect x="446" y="200" width="6" height="8" rx="1" transform="rotate(-45 449 204)"/>
+            </g>
+          </g>
+        </g>
+
+        <!-- Foreground hardware overlay (bottom trapezoid + holes + screws) -->
+        <g id="hardwareLayer" pointer-events="none"></g>
+      </svg>
+    </label>
+
+    <div class="stage-caption">
+      <strong id="fileName">EMPTY SHELL — CLICK OR DROP AUDIO</strong>
+      <span class="drop-sub">mp3, wav, flac, m4a, ogg, aac · up to 200 MB</span>
+      <span class="design-tag" id="designTag" hidden></span>
+    </div>
+
+    <div class="controls">
+      <label class="profile-wrap">
+        <span>Profile</span>
+        <select id="profile"><option>Loading…</option></select>
+      </label>
+      <div class="btn-group">
+        <button type="button" class="ghost" id="shuffleShell" hidden>Shuffle shell</button>
+        <button type="button" class="primary" id="go" disabled>Split into stems</button>
+      </div>
+    </div>
+
+    <p id="status" role="status"></p>
+    <progress id="bar" max="100" value="0" hidden></progress>
+  </section>
+
+  <section id="mixer" hidden aria-label="Mixer">
+    <div class="transport">
+      <button type="button" id="play">Play</button>
+      <input id="seek" type="range" min="0" max="1000" value="0" aria-label="Seek">
+      <span class="time" id="time">0:00 / 0:00</span>
+    </div>
+    <div id="strips"></div>
+    <div class="exportrow">
+      <button type="button" id="exportSel" class="primary">Download selected WAV</button>
+      <button type="button" id="export">Download current mix</button>
+    </div>
+    <p id="mixNote" role="status"></p>
+  </section>
+</main>
+
+<script>
+const $ = s => document.querySelector(s);
+const ORDER = ["vocals", "drums", "bass", "guitar", "piano", "other"];
+let chosen = null, jobId = null, timer = null;
+let ctx = null, master = null, tracks = {}, duration = 0, playing = false, offset = 0, startedAt = 0, raf = 0;
+let lastDesignIdx = -1;
+
+/* ---------- random vintage cassette designs (from user references) ---------- */
+const CASSETTE_DESIGNS = [
+  {
+    name: "EMI Teal Vintage",
+    shell: "#0F6D7B",
+    shellStroke: "#094750",
+    shellOpacity: 0.98,
+    trapezoid: "#0C5A66",
+    label: "#EFE2CC",
+    band: "#D91C47",
+    bandStyle: "vstripes",
+    ink: "#C7173E",
+    side: "2",
+    code: "TC-EMGS 7052",
+    windowBg: "#12343A",
+    clearGrid: false,
+    screw: "#07353C",
+  },
+  {
+    name: "CHF 90 Clear Orange",
+    shell: "#7B6B5C",
+    shellStroke: "#3C3128",
+    shellOpacity: 0.36,
+    trapezoid: "rgba(92,78,66,0.34)",
+    label: "#F5F2EA",
+    band: "#F25C05",
+    bandStyle: "fullband",
+    ink: "#1E1E1E",
+    side: "A",
+    code: "CHF 90",
+    windowBg: "#171412",
+    clearGrid: true,
+    screw: "#2F261F",
+  },
+  {
+    name: "Cream & Rust 90",
+    shell: "#EFE5D1",
+    shellStroke: "#BFB195",
+    shellOpacity: 0.98,
+    trapezoid: "#E2D5BC",
+    label: "#5F4339",
+    band: "#A8B8A2",
+    bandStyle: "header",
+    ink: "#F5EFE3",
+    side: "A",
+    code: "90 MIN",
+    windowBg: "#2C201C",
+    clearGrid: false,
+    screw: "#8C7D65",
+  },
+  {
+    name: "Red Racing 60",
+    shell: "#D93A2B",
+    shellStroke: "#9E2419",
+    shellOpacity: 0.98,
+    trapezoid: "#BF2F22",
+    label: "#F4EFE4",
+    band: "#1D1D1D",
+    bandStyle: "hstripes",
+    ink: "#1D1D1D",
+    side: "B",
+    code: "60",
+    windowBg: "#191919",
+    clearGrid: false,
+    screw: "#4D1510",
+  },
+  {
+    name: "BHF 90 Emerald",
+    shell: "#222629",
+    shellStroke: "#111315",
+    shellOpacity: 0.98,
+    trapezoid: "#181B1D",
+    label: "#EDEBE2",
+    band: "#199E53",
+    bandStyle: "fullband",
+    ink: "#121212",
+    side: "B",
+    code: "BHF 90",
+    windowBg: "#0F1211",
+    clearGrid: false,
+    screw: "#0D0E10",
+  },
+  {
+    name: "Sky Blue & Cream 90",
+    shell: "#1F2429",
+    shellStroke: "#0F1215",
+    shellOpacity: 0.98,
+    trapezoid: "#171B1F",
+    label: "#F2EAD9",
+    band: "#29ABE2",
+    bandStyle: "fullband",
+    ink: "#14181C",
+    side: "A",
+    code: "LN 90",
+    windowBg: "#101418",
+    clearGrid: false,
+    screw: "#0B0D0F",
+  },
+  {
+    name: "Gold Studio 60",
+    shell: "#242422",
+    shellStroke: "#121210",
+    shellOpacity: 0.98,
+    trapezoid: "#1B1B19",
+    label: "#D4A63B",
+    band: "#161615",
+    bandStyle: "ticker",
+    ink: "#1A1A18",
+    side: "A",
+    code: "AD 60",
+    windowBg: "#12110E",
+    clearGrid: false,
+    screw: "#0E0E0C",
+  },
+  {
+    name: "Sage Halftone 90",
+    shell: "#123B36",
+    shellStroke: "#0B2622",
+    shellOpacity: 0.98,
+    trapezoid: "#0E2F2B",
+    label: "#E4EEEA",
+    band: "#3E8E7E",
+    bandStyle: "halftone",
+    ink: "#123B36",
+    side: "A",
+    code: "HT-90",
+    windowBg: "#0A201D",
+    clearGrid: false,
+    screw: "#081A17",
+  },
+];
+
+function escapeXml(str) {
+  return String(str).replace(/[&<>"']/g, ch => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  }[ch]));
+}
+
+function truncateTitle(name) {
+  const clean = name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").trim();
+  return clean.length > 34 ? clean.slice(0, 32) + "…" : clean;
+}
+
+function renderEmptyCassette() {
+  const tape = $("#tapeLayer");
+  const hw = $("#hardwareLayer");
+  tape.innerHTML = `
+    <rect x="20" y="20" width="600" height="360" rx="24" fill="rgba(255,255,255,0.28)" stroke="rgba(18,59,54,0.48)" stroke-width="2.5"/>
+    <rect x="20" y="20" width="600" height="360" rx="24" fill="url(#clearGrid)" opacity="0.65"/>
+    <rect x="58" y="48" width="524" height="218" rx="10" fill="rgba(228,238,234,0.18)" stroke="rgba(18,59,54,0.3)" stroke-width="1.5" stroke-dasharray="6 5"/>
+    <rect x="132" y="140" width="376" height="102" rx="50" fill="rgba(255,255,255,0.14)" stroke="rgba(18,59,54,0.36)" stroke-width="1.8"/>
+    <rect x="256" y="158" width="128" height="66" rx="5" fill="rgba(18,59,54,0.06)" stroke="rgba(18,59,54,0.28)" stroke-width="1.2"/>
+    <text x="320" y="92" text-anchor="middle" font-family="Dot Matrix, monospace" font-size="14" letter-spacing="3" fill="rgba(18,59,54,0.55)">TRANSPARENT · EMPTY TAPE</text>
+    <text x="320" y="114" text-anchor="middle" font-family="TAT Nimbus, sans-serif" font-size="12" fill="rgba(18,59,54,0.45)">UPLOAD AUDIO TO FILL CASSETTE</text>
+  `;
+  hw.innerHTML = renderHardware("rgba(18,59,54,0.22)", "rgba(18,59,54,0.38)", "rgba(18,59,54,0.28)", true);
+  $("#tapeLeft").setAttribute("r", "0");
+  $("#tapeRight").setAttribute("r", "0");
+  $("#drop").classList.remove("filled");
+  $("#designTag").hidden = true;
+  $("#shuffleShell").hidden = true;
+}
+
+function renderFilledCassette(design, trackName) {
+  const tape = $("#tapeLayer");
+  const hw = $("#hardwareLayer");
+  const title = escapeXml(truncateTitle(trackName || "UNTITLED MIX"));
+  let bandSvg = "";
+
+  if (design.bandStyle === "vstripes") {
+    bandSvg = `
+      <rect x="160" y="50" width="12" height="214" fill="${design.band}"/>
+      <rect x="180" y="50" width="6" height="214" fill="${design.band}"/>
+      <rect x="82" y="176" width="62" height="30" rx="2" fill="none" stroke="${design.band}" stroke-width="2.5"/>
+      <text x="113" y="197" text-anchor="middle" font-family="Dot Matrix, monospace" font-size="16" font-weight="700" fill="${design.band}">REC</text>
+    `;
+  } else if (design.bandStyle === "fullband") {
+    bandSvg = `<rect x="58" y="132" width="524" height="114" fill="${design.band}"/>`;
+  } else if (design.bandStyle === "header") {
+    bandSvg = `<rect x="58" y="50" width="524" height="58" fill="${design.band}"/>`;
+  } else if (design.bandStyle === "hstripes") {
+    bandSvg = `
+      <rect x="58" y="134" width="524" height="12" fill="${design.band}"/>
+      <rect x="58" y="156" width="524" height="10" fill="${design.band}"/>
+      <rect x="58" y="212" width="524" height="10" fill="${design.band}"/>
+      <rect x="58" y="232" width="524" height="12" fill="${design.band}"/>
+    `;
+  } else if (design.bandStyle === "ticker") {
+    bandSvg = `
+      <rect x="58" y="132" width="524" height="108" fill="${design.band}"/>
+      <rect x="74" y="246" width="492" height="8" fill="#1A1A18" stroke-dasharray="10 6"/>
+    `;
+  } else if (design.bandStyle === "halftone") {
+    bandSvg = `
+      <rect x="58" y="128" width="524" height="116" fill="${design.band}"/>
+      <rect x="58" y="128" width="524" height="116" fill="url(#halftoneBand)"/>
+    `;
+  }
+
+  tape.innerHTML = `
+    <rect x="20" y="20" width="600" height="360" rx="24" fill="${design.shell}" fill-opacity="${design.shellOpacity}" stroke="${design.shellStroke}" stroke-width="3"/>
+    ${design.clearGrid ? '<rect x="20" y="20" width="600" height="360" rx="24" fill="url(#clearGrid)" opacity="0.85"/>' : ''}
+    <!-- Label card -->
+    <path d="M74 50 H566 L582 66 V252 Q582 264 570 264 H70 Q58 264 58 252 V66 Z" fill="${design.label}" stroke="rgba(18,59,54,0.22)" stroke-width="1.5"/>
+    ${bandSvg}
+    <!-- Ruled lines for track title -->
+    <line x1="88" y1="98" x2="552" y2="98" stroke="rgba(18,59,54,0.22)" stroke-width="1"/>
+    <line x1="88" y1="118" x2="552" y2="118" stroke="rgba(18,59,54,0.22)" stroke-width="1"/>
+    <!-- Track name printed on label -->
+    <text x="90" y="90" font-family="Dot Matrix, monospace" font-size="18" letter-spacing="1.5" fill="${design.bandStyle === 'header' ? '#1E2D24' : '#182422'}">${title}</text>
+    <!-- Side indicator badge -->
+    <text x="108" y="205" text-anchor="middle" font-family="Dot Matrix, monospace" font-size="38" font-weight="700" fill="${design.ink}">${design.side}</text>
+    <!-- Tape code -->
+    <text x="546" y="204" text-anchor="end" font-family="Dot Matrix, monospace" font-size="22" font-weight="700" fill="${design.ink}">${escapeXml(design.code)}</text>
+    <!-- Center tape window -->
+    <rect x="148" y="140" width="344" height="102" rx="51" fill="${design.windowBg}" stroke="rgba(255,255,255,0.22)" stroke-width="2"/>
+    <rect x="256" y="158" width="128" height="66" rx="4" fill="rgba(0,0,0,0.62)" stroke="rgba(255,255,255,0.18)" stroke-width="1.2"/>
+    <!-- Ruler ticks inside window -->
+    <g stroke="rgba(255,255,255,0.35)" stroke-width="1.2">
+      <line x1="272" y1="214" x2="272" y2="224"/>
+      <line x1="296" y1="217" x2="296" y2="224"/>
+      <line x1="320" y1="212" x2="320" y2="224"/>
+      <line x1="344" y1="217" x2="344" y2="224"/>
+      <line x1="368" y1="214" x2="368" y2="224"/>
+    </g>
+    <text x="272" y="236" text-anchor="middle" font-family="Dot Matrix, monospace" font-size="8" fill="rgba(255,255,255,0.5)">100</text>
+    <text x="320" y="236" text-anchor="middle" font-family="Dot Matrix, monospace" font-size="8" fill="rgba(255,255,255,0.5)">50</text>
+    <text x="368" y="236" text-anchor="middle" font-family="Dot Matrix, monospace" font-size="8" fill="rgba(255,255,255,0.5)">0</text>
+  `;
+
+  hw.innerHTML = renderHardware(design.trapezoid, design.shellStroke, design.screw, false);
+  updateReelTape(duration ? pos() / duration : 0);
+  const dropEl = $("#drop");
+  dropEl.classList.remove("filled");
+  void dropEl.offsetWidth; // trigger snap animation
+  dropEl.classList.add("filled");
+
+  const tag = $("#designTag");
+  tag.textContent = `SHELL · ${design.name}`;
+  tag.hidden = false;
+  $("#shuffleShell").hidden = false;
+}
+
+function renderHardware(trapFill, stroke, screw, isEmpty) {
+  const holeFill = isEmpty ? "rgba(228,238,234,0.75)" : "#E4EEEA";
+  return `
+    <!-- Bottom capstan trapezoid -->
+    <path d="M138 380 L166 296 Q172 284 186 284 H454 Q468 284 474 296 L502 380 Z"
+          fill="${trapFill}" stroke="${stroke}" stroke-width="2"/>
+    <!-- Alignment holes -->
+    <circle cx="212" cy="348" r="11" fill="${holeFill}" stroke="${stroke}" stroke-width="1.6"/>
+    <circle cx="428" cy="348" r="11" fill="${holeFill}" stroke="${stroke}" stroke-width="1.6"/>
+    <rect x="256" y="336" width="16" height="18" rx="4" fill="${holeFill}" stroke="${stroke}" stroke-width="1.6"/>
+    <rect x="368" y="336" width="16" height="18" rx="4" fill="${holeFill}" stroke="${stroke}" stroke-width="1.6"/>
+    <!-- Corner screws -->
+    ${[[42,42],[598,42],[42,358],[598,358],[320,308]].map(([cx,cy]) =>
+      `<circle cx="${cx}" cy="${cy}" r="8" fill="${screw}" stroke="rgba(255,255,255,0.22)" stroke-width="1.2"/>
+       <line x1="${cx-4}" y1="${cy}" x2="${cx+4}" y2="${cy}" stroke="rgba(255,255,255,0.45)" stroke-width="1.3"/>`
+    ).join("")}
+  `;
+}
+
+function pickRandomDesign() {
+  let idx = Math.floor(Math.random() * CASSETTE_DESIGNS.length);
+  if (idx === lastDesignIdx && CASSETTE_DESIGNS.length > 1) {
+    idx = (idx + 1) % CASSETTE_DESIGNS.length;
+  }
+  lastDesignIdx = idx;
+  return CASSETTE_DESIGNS[idx];
+}
+
+function updateReelTape(frac) {
+  if (!chosen) return;
+  const f = Math.max(0, Math.min(1, frac));
+  // Left reel starts full (r=64) and empties (r=38); right reel fills from 38 to 64.
+  const rL = 64 - f * 26;
+  const rR = 38 + f * 26;
+  $("#tapeLeft").setAttribute("r", rL.toFixed(1));
+  $("#tapeRight").setAttribute("r", rR.toFixed(1));
+}
+
+renderEmptyCassette();
+
+/* ---------- processing profiles ---------- */
+(async () => {
+  try {
+    const list = await (await fetch("/api/profiles")).json();
+    $("#profile").innerHTML = list.map(p => `<option value="${p.id}"${p.default ? " selected" : ""}>${p.label}</option>`).join("");
+  } catch { $("#profile").innerHTML = '<option value="better">Better(Recommended)</option>'; }
+})();
+
+/* ---------- upload ---------- */
+const drop = $("#drop"), fileInput = $("#file");
+drop.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fileInput.click(); } });
+drop.addEventListener("dragover", e => { e.preventDefault(); drop.classList.add("over"); });
+drop.addEventListener("dragleave", () => drop.classList.remove("over"));
+drop.addEventListener("drop", e => { e.preventDefault(); drop.classList.remove("over"); if (e.dataTransfer.files[0]) pick(e.dataTransfer.files[0]); });
+fileInput.addEventListener("change", () => fileInput.files[0] && pick(fileInput.files[0]));
+
+$("#shuffleShell").addEventListener("click", () => {
+  if (!chosen) return;
+  renderFilledCassette(pickRandomDesign(), chosen.name);
+});
+
+function pick(f) {
+  chosen = f;
+  $("#fileName").textContent = f.name;
+  $("#go").disabled = false;
+  renderFilledCassette(pickRandomDesign(), f.name);
+}
+
+function setStatus(msg, err = false) {
+  const s = $("#status");
+  s.textContent = msg;
+  s.className = err ? "err" : "";
+}
+
+$("#go").addEventListener("click", async () => {
+  if (!chosen) return;
+  $("#go").disabled = true;
+  $("#mixer").hidden = true;
+  stopAll(true);
+  document.body.classList.add("spinning");
+  const fd = new FormData();
+  fd.append("file", chosen);
+  fd.append("profile", $("#profile").value);
+  setStatus("Uploading…");
+  $("#bar").hidden = false;
+  $("#bar").removeAttribute("value");
+  try {
+    const r = await fetch("/api/upload", { method: "POST", body: fd });
+    if (!r.ok) throw new Error((await r.json()).detail || "Upload failed.");
+    jobId = (await r.json()).job_id;
+    timer = setInterval(poll, 900);
+  } catch (e) { fail(e.message); }
+});
+
+function fail(msg) {
+  clearInterval(timer);
+  document.body.classList.remove("spinning");
+  setStatus(msg, true);
+  $("#bar").hidden = true;
+  $("#go").disabled = false;
+}
+
+async function poll() {
+  try {
+    const r = await fetch(`/api/status/${jobId}`);
+    if (!r.ok) throw new Error("Lost track of the job. Try again.");
+    const j = await r.json();
+    if (j.status === "error") return fail("Separation failed: " + j.error);
+    if (j.status === "queued") setStatus("Waiting for an earlier job to finish…");
+    if (j.status === "processing") {
+      setStatus(`${j.stage}… ${j.progress}%`);
+      $("#bar").value = j.progress;
+    }
+    if (j.status === "done") {
+      clearInterval(timer);
+      setStatus("Loading stems & spectrograms…");
+      await loadStems(j);
+      document.body.classList.remove("spinning");
+      setStatus("Done. Click any spectrogram bar to seek.");
+      $("#bar").hidden = true;
+      $("#go").disabled = false;
+    }
+  } catch (e) { fail(e.message); }
+}
+
+/* ---------- mixer ---------- */
+async function loadStems(job) {
+  if (!ctx || ctx.sampleRate !== job.sample_rate) {
+    if (ctx) ctx.close();
+    try { ctx = new AudioContext({ sampleRate: job.sample_rate }); } catch { ctx = new (window.AudioContext || window.webkitAudioContext)(); }
+  }
+  master = ctx.createGain();
+  master.connect(ctx.destination);
+  tracks = {}; offset = 0; duration = 0;
+  const stemNames = ORDER.filter(n => job.stems.includes(n));
+  // Fetch and decode all six stems in parallel for faster mixer loading.
+  const loaded = await Promise.all(stemNames.map(async s => {
+    const res = await fetch(`/api/stems/${jobId}/${s}?fmt=raw`);
+    const buf = await ctx.decodeAudioData(await res.arrayBuffer());
+    return [s, buf];
+  }));
+  for (const [s, buf] of loaded) {
+    const gain = ctx.createGain();
+    gain.connect(master);
+    tracks[s] = { buffer: buf, gain, vol: 1, mute: false, solo: false, pick: false, src: null, el: null, head: null };
+    duration = Math.max(duration, buf.duration);
+  }
+  renderStrips();
+  applyGains();
+  updateTime();
+  $("#mixer").hidden = false;
+  $("#mixNote").textContent = "";
+}
+
+function renderStrips() {
+  const box = $("#strips");
+  box.innerHTML = "";
+  for (const [name, t] of Object.entries(tracks)) {
+    const el = document.createElement("div");
+    el.className = "strip";
+    el.innerHTML = `
+      <div class="strip-head">
+        <div class="strip-left">
+          <span class="stem-name">${name}</span>
+          <label class="pick"><input type="checkbox" data-pick> Select</label>
+          <a class="dl-link" href="/api/stems/${jobId}/${name}" download="${name}.wav">WAV</a>
+        </div>
+        <div class="strip-right">
+          <div class="btns">
+            <button type="button" data-k="mute" aria-pressed="false">M</button>
+            <button type="button" data-k="solo" aria-pressed="false">S</button>
+          </div>
+          <input type="range" min="0" max="1" step="0.01" value="1" aria-label="${name} volume">
+        </div>
+      </div>
+      <div class="spec-bar" title="Click to seek">
+        <img class="spec-img" src="/api/spectrogram/${jobId}/${name}?v=${jobId}" alt="${name} neon spectrogram">
+        <div class="spec-axis"><span>16k</span><span>1k</span><span>50Hz</span></div>
+        <div class="playhead"></div>
+      </div>
+    `;
+
+    const img = el.querySelector(".spec-img");
+    img.addEventListener("error", () => {
+      img.style.display = "none";
+      const specBar = el.querySelector(".spec-bar");
+      const canvas = document.createElement("canvas");
+      canvas.className = "spec-img";
+      canvas.width = 960;
+      canvas.height = 128;
+      specBar.insertBefore(canvas, specBar.firstChild);
+      try {
+        drawFallbackSpectrogram(canvas, t.buffer);
+      } catch {
+        canvas.remove();
+        const fb = document.createElement("div");
+        fb.className = "spec-fallback";
+        fb.textContent = "SPECTROGRAM UNAVAILABLE";
+        specBar.appendChild(fb);
+      }
+    });
+
+    el.querySelectorAll(".btns button").forEach(b => b.addEventListener("click", () => {
+      t[b.dataset.k] = !t[b.dataset.k];
+      b.setAttribute("aria-pressed", t[b.dataset.k]);
+      applyGains();
+    }));
+    el.querySelector("input[type=range]").addEventListener("input", e => {
+      t.vol = +e.target.value;
+      applyGains();
+    });
+    el.querySelector("[data-pick]").addEventListener("change", e => {
+      t.pick = e.target.checked;
+    });
+
+    // Click anywhere on the neon spectrogram bar to seek immediately.
+    const specBar = el.querySelector(".spec-bar");
+    specBar.addEventListener("click", e => {
+      if (!duration) return;
+      const rect = specBar.getBoundingClientRect();
+      const frac = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+      const was = playing;
+      if (was) stopSources();
+      offset = frac * duration;
+      if (was) startSources();
+      updateTime();
+    });
+
+    t.el = el;
+    t.head = el.querySelector(".playhead");
+    box.appendChild(el);
+  }
+}
+
+function drawFallbackSpectrogram(canvas, audioBuf) {
+  const c = canvas.getContext("2d");
+  const w = canvas.width, h = canvas.height;
+  c.fillStyle = "#000";
+  c.fillRect(0, 0, w, h);
+  const ch0 = audioBuf.getChannelData(0);
+  const n = ch0.length;
+  const step = Math.max(1, Math.floor(n / w));
+  const fftSize = 256;
+  const stops = [[0,0,0],[10,34,31],[18,59,54],[62,142,126],[169,205,184],[228,238,234]];
+  const pos = [0.00, 0.16, 0.40, 0.66, 0.87, 1.00];
+  const color = v => {
+    for (let i = 1; i < pos.length; i++) {
+      if (v <= pos[i]) {
+        const t = (v - pos[i-1]) / (pos[i] - pos[i-1]);
+        return stops[i-1].map((a, k) => Math.round(a + (stops[i][k] - a) * t));
+      }
+    }
+    return stops[stops.length - 1];
+  };
+  const imgData = c.createImageData(w, h);
+  const d = imgData.data;
+  const bands = 24;
+  const re = new Float32Array(fftSize);
+  const freqs = [];
+  for (let b = 0; b < bands; b++) freqs.push(Math.pow(2, 5.4 + (b / (bands - 1)) * 8.6));
+  const sr = audioBuf.sampleRate;
+  const grid = new Float32Array(w * bands);
+  let maxE = 1e-6;
+  for (let x = 0; x < w; x++) {
+    const start = Math.min(n - fftSize, x * step);
+    if (start < 0) continue;
+    for (let i = 0; i < fftSize; i++) {
+      const win = 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / (fftSize - 1));
+      re[i] = ch0[start + i] * win;
+    }
+    for (let b = 0; b < bands; b++) {
+      const w0 = (2 * Math.PI * freqs[b]) / sr;
+      const coeff = 2 * Math.cos(w0);
+      let s1 = 0, s2 = 0;
+      for (let i = 0; i < fftSize; i++) { const s0 = re[i] + coeff * s1 - s2; s2 = s1; s1 = s0; }
+      const mag = Math.sqrt(Math.max(0, s1 * s1 + s2 * s2 - coeff * s1 * s2));
+      grid[x * bands + b] = mag;
+      if (mag > maxE) maxE = mag;
+    }
+  }
+  for (let x = 0; x < w; x++) {
+    for (let y = 0; y < h; y++) {
+      const fy = ((h - 1 - y) / (h - 1)) * (bands - 1);
+      const b0 = Math.floor(fy), b1 = Math.min(bands - 1, b0 + 1), f = fy - b0;
+      const vRaw = grid[x * bands + b0] * (1 - f) + grid[x * bands + b1] * f;
+      const v = Math.min(1, Math.max(0, Math.pow(vRaw / (maxE * 0.65), 0.72)));
+      const [r, g, bl] = color(v);
+      const idx = (y * w + x) * 4;
+      d[idx] = r; d[idx + 1] = g; d[idx + 2] = bl; d[idx + 3] = 255;
+    }
+  }
+  c.putImageData(imgData, 0, 0);
+}
+
+const effective = t => {
+  const solo = Object.values(tracks).some(x => x.solo);
+  return (t.mute || (solo && !t.solo)) ? 0 : t.vol;
+};
+
+function applyGains() {
+  for (const t of Object.values(tracks)) {
+    const g = effective(t);
+    t.gain.gain.setTargetAtTime(g, ctx.currentTime, 0.01);
+    if (t.el) t.el.classList.toggle("is-muted", g === 0);
+  }
+}
+
+const pos = () => playing ? Math.min(duration, ctx.currentTime - startedAt) : offset;
+const fmt = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+
+function updateTime() {
+  const p = pos();
+  const frac = duration ? (p / duration) : 0;
+  $("#time").textContent = `${fmt(p)} / ${fmt(duration)}`;
+  if (document.activeElement !== $("#seek")) $("#seek").value = frac * 1000;
+  const pct = (frac * 100).toFixed(2) + "%";
+  for (const t of Object.values(tracks)) {
+    if (t.head) t.head.style.left = pct;
+  }
+  updateReelTape(frac);
+}
+
+function startSources() {
+  startedAt = ctx.currentTime - offset;
+  for (const t of Object.values(tracks)) {
+    const s = ctx.createBufferSource();
+    s.buffer = t.buffer;
+    s.connect(t.gain);
+    s.start(0, offset);
+    t.src = s;
+  }
+  document.body.classList.add("spinning");
+}
+
+function stopSources() {
+  for (const t of Object.values(tracks)) {
+    try { t.src && t.src.stop(); } catch {}
+    t.src = null;
+  }
+  document.body.classList.remove("spinning");
+}
+
+function stopAll(reset) {
+  if (playing) { offset = pos(); stopSources(); playing = false; }
+  if (reset) offset = 0;
+  cancelAnimationFrame(raf);
+  $("#play").textContent = "Play";
+}
+
+$("#play").addEventListener("click", async () => {
+  if (!Object.keys(tracks).length) return;
+  await ctx.resume();
+  if (playing) { stopAll(false); updateTime(); return; }
+  if (offset >= duration) offset = 0;
+  startSources();
+  playing = true;
+  $("#play").textContent = "Pause";
+  tick();
+});
+
+function tick() {
+  updateTime();
+  if (pos() >= duration) {
+    stopSources();
+    playing = false;
+    offset = 0;
+    $("#play").textContent = "Play";
+    updateTime();
+    return;
+  }
+  raf = requestAnimationFrame(tick);
+}
+
+$("#seek").addEventListener("input", e => {
+  $("#time").textContent = `${fmt(e.target.value / 1000 * duration)} / ${fmt(duration)}`;
+});
+
+$("#seek").addEventListener("change", e => {
+  const was = playing;
+  if (was) stopSources();
+  offset = e.target.value / 1000 * duration;
+  if (was) startSources();
+  else updateTime();
+  e.target.blur();
+});
+
+/* ---------- downloads: server sums original stems (no resampling, 24-bit out) ---------- */
+async function downloadMix(items, filename) {
+  const r = await fetch("/api/mix", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ job_id: jobId, items })
+  });
+  if (!r.ok) throw new Error((await r.json()).detail || "Could not create the mix.");
+  const lowered = parseFloat(r.headers.get("X-Gain-Applied-Db") || "0");
+  const url = URL.createObjectURL(await r.blob());
+  Object.assign(document.createElement("a"), { href: url, download: filename }).click();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+  return lowered;
+}
+
+const lowerNote = db => db < -0.05 ? ` Levels were lowered by ${Math.abs(db).toFixed(1)} dB to prevent clipping.` : "";
+
+$("#exportSel").addEventListener("click", async () => {
+  const names = Object.keys(tracks).filter(n => tracks[n].pick);
+  if (!names.length) { $("#mixNote").textContent = "Tick Select on at least one stem first."; return; }
+  $("#mixNote").textContent = "Mixing…";
+  try {
+    const db = await downloadMix(names.map(stem => ({ stem, gain: 1 })), names.join("+") + ".wav");
+    $("#mixNote").textContent = `Saved ${names.join(" + ")} as one synced WAV.` + lowerNote(db);
+  } catch (e) { $("#mixNote").textContent = e.message; }
+});
+
+$("#export").addEventListener("click", async () => {
+  const items = Object.entries(tracks).map(([stem, t]) => ({ stem, gain: effective(t) })).filter(i => i.gain > 0);
+  if (!items.length) { $("#mixNote").textContent = "Everything is muted."; return; }
+  $("#mixNote").textContent = "Mixing…";
+  try {
+    const db = await downloadMix(items, "mix.wav");
+    $("#mixNote").textContent = "Saved the current mix." + lowerNote(db);
+  } catch (e) { $("#mixNote").textContent = e.message; }
+});
+</script>
+</body>
+</html>

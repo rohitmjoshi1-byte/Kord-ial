@@ -1,0 +1,7 @@
+{
+  "version": "1.0.0",
+  "app_name": "Kord-ial",
+  "repo": "rohitmjoshi1-byte/Kord-ial",
+  "branch": "main",
+  "notes": "Initial Kord-ial release with pre-flight checks, OTA updates, and uninstaller."
+}

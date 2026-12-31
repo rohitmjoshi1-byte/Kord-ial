@@ -1,0 +1,10 @@
+# If you have an NVIDIA GPU, install the CUDA build of PyTorch FIRST (see README), then this file.
+demucs==4.0.1
+torch<2.9
+torchaudio<2.9
+soundfile
+numpy
+scipy
+fastapi
+uvicorn[standard]
+python-multipart
