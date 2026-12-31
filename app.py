@@ -31,7 +31,7 @@ MAX_UPLOAD_MB = 200
 KEEP_HOURS = 24
 ALLOWED_EXT = {".mp3", ".wav", ".flac", ".m4a", ".ogg", ".aac"}
 
-app = FastAPI(title="Stem Splitter")
+app = FastAPI(title="Kord-ial")
 jobs = {}                          # job_id -> state dict (in memory only)
 run_slot = threading.Semaphore(1)  # one separation at a time keeps RAM sane
 
