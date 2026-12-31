@@ -1,4 +1,4 @@
-"""Stem Splitter backend: FastAPI wrapper around the Demucs six-stem pipeline.
+"""Kord-ial backend: FastAPI wrapper around the Demucs six-stem pipeline.
 Everything runs locally. No API keys, no accounts, no external services."""
 import shutil
 import struct
